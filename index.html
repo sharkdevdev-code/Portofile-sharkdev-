@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Portfolio editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700,900&display=swap" rel="stylesheet">
+<script src="jszip.min.js"></script>
+<style>
+  :root { --ink:#111113; --panel:#18181b; --panel2:#202024; --line:rgba(255,255,255,.12); --soft:rgba(255,255,255,.7); --gold:#ffd66d; --red:#f34b3f; --yellow:#ffdf61; --cream:#f4f0e7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #fff; font: 500 15px/1.5 'Satoshi', Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 24px; background: rgba(0,0,0,.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font: 22px/1 'Archivo Black'; letter-spacing: -.05em; } h1 span { color: var(--yellow); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: #fff; font: 700 14px 'Satoshi', Arial; cursor: pointer; text-decoration: none; }
+  button:hover { border-color: rgba(255,255,255,.35); }
+  .primary { background: #fff; color: #000; border-color: #fff; } .primary:hover { background: var(--gold); border-color: var(--gold); }
+  .gold { background: var(--yellow); color: #000; border-color: var(--yellow); }
+  .danger { color: #ff8a80; } .small { padding: 6px 10px; font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .help { padding: 16px 18px; border-radius: 12px; background: linear-gradient(135deg, rgba(255,214,109,.14), rgba(255,214,109,.03)); border: 1px solid rgba(255,214,109,.35); margin-bottom: 22px; }
+  .help b { color: var(--gold); } .help ol { margin: 8px 0 0; padding-left: 20px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+  .tabs button { font: 500 12px 'DM Mono'; letter-spacing: .1em; text-transform: uppercase; }
+  .tabs button.on { background: var(--yellow); color: #000; border-color: var(--yellow); }
+  section.pane { display: none; } section.pane.on { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .card-head h3 { margin: 0; font: 18px 'Archivo Black'; letter-spacing: -.04em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  label { display: block; font: 500 11px 'DM Mono'; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+  label.wide { grid-column: 1 / -1; }
+  input, textarea, select { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0b0b0d; color: #fff; font: 500 15px 'Satoshi', Arial; text-transform: none; letter-spacing: 0; }
+  textarea { min-height: 80px; resize: vertical; }
+  input:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  .img-field { display: flex; gap: 10px; align-items: flex-end; }
+  .img-field .prev { flex: none; width: 96px; height: 54px; border-radius: 8px; background: #0b0b0d center/cover; border: 1px solid var(--line); }
+  .img-field label { flex: 1; }
+  .check { display: flex; align-items: center; gap: 8px; } .check input { width: auto; margin: 0; }
+  .add { width: 100%; justify-content: center; padding: 14px; border-style: dashed; background: transparent; color: var(--gold); }
+  .status { font: 500 12px 'DM Mono'; color: var(--soft); }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 160%); transition: .3s; background: #fff; color: #000; padding: 12px 18px; border-radius: 10px; font-weight: 700; z-index: 50; }
+  .toast.show { transform: translate(-50%, 0); }
+  .note { color: var(--soft); font-size: 14px; margin: 0 0 14px; }
+  code { font-family: 'DM Mono'; background: #0b0b0d; padding: 2px 6px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Portfolio editor<span>✳</span></h1>
+  <div class="actions">
+    <label class="btn" style="font:700 14px Satoshi;letter-spacing:0;text-transform:none;color:#fff">Open content.json<input type="file" accept=".json,application/json" id="open" hidden></label>
+    <button id="preview">Preview site ↗</button>
+    <button id="dlUpdate">Download update pack</button>
+    <button id="dlSite" class="primary">Download full site (.zip) for Cloudflare</button>
+  </div>
+</header>
+
+<main>
+  <div class="help">
+    <b>How this works:</b> change anything below, add projects and pictures, then press <b>Download full site (.zip)</b> and drag that zip into Cloudflare Pages (your project → <i>Create deployment</i>). Nothing goes live until you upload it.
+    <ol>
+      <li>Pictures you add get saved into the <code>uploads/</code> folder inside the zip.</li>
+      <li>Your changes are kept as a draft in this browser, but <b>new pictures are not</b>, so download before you close the tab.</li>
+      <li>If "full site" says it can't read the files, use <b>Download update pack</b> instead and unzip it over your site folder (see README).</li>
+    </ol>
+    <p class="status" id="status">Loading…</p>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="panes"></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t.h); t.h = setTimeout(() => t.classList.remove('show'), 2600); };
+  const DRAFT = 'sharkdev-portfolio-draft';
+  const ROOT = '../';                     // the site lives one folder up from /editor/
+  const CORE = ['index.html', 'assets/style.css', 'assets/site.js', 'data/games.json', '_headers', 'README.md', 'editor/index.html', 'editor/jszip.min.js'];
+  const newFiles = new Map();             // 'uploads/name.png' -> File
+  const previews = new Map();             // path -> object URL
+  let C = null;
+
+  // ---------- field schemas ----------
+  const T = (k, l, o = {}) => ({ k, l, t: 'text', ...o });
+  const A = (k, l, o = {}) => ({ k, l, t: 'area', ...o });
+  const I = (k, l) => ({ k, l, t: 'img' });
+  const L = (k, l) => ({ k, l, t: 'list' });          // comma list
+  const B = (k, l) => ({ k, l, t: 'bool' });
+  const TABS = [
+    { id: 'profile', name: 'Profile', obj: 'profile', fields: [T('name', 'Name'), T('handle', 'Roblox username'), T('role', 'Role line'), T('headline', 'Big headline (white)'), T('headlineAccent', 'Big headline (gold)'), A('intro', 'Intro', { wide: 1 }), B('available', 'Open for work'), T('availableText', 'Open-for-work text'), I('heroImage', 'Hero background picture'), T('discord', 'Discord username'), T('email', 'Email (optional)')],
+      lists: [{ key: 'socials', name: 'Social links', fields: [T('label', 'Label'), T('url', 'Link (https://…)')], blank: { label: '', url: 'https://' } }] },
+    { id: 'projects', name: 'Projects', list: { key: 'projects', name: 'Project', fields: [T('title', 'Title'), T('role', 'Your role'), T('year', 'Year'), T('link', 'Link (optional, https://…)'), I('image', 'Picture or video (.mp4) or YouTube link'), A('text', 'Description', { wide: 1 }), L('tags', 'Tags (comma separated)')], blank: { title: 'New project', role: '', year: String(new Date().getFullYear()), image: '', text: '', tags: [], link: '' }, top: true } },
+    { id: 'gallery', name: 'Gallery', list: { key: 'gallery', name: 'Item', fields: [I('src', 'Picture, video (.mp4) or YouTube link'), T('caption', 'Caption')], blank: { type: 'image', src: '', caption: '' }, top: true } },
+    { id: 'studio', name: 'Studio', obj: 'studio', fields: [T('name', 'Studio name'), T('role', 'Your role'), T('url', 'Studio website'), I('logo', 'Logo'), A('text', 'About the studio', { wide: 1 })],
+      sub: { key: 'group', name: 'Your Roblox group', fields: [T('name', 'Group name'), T('role', 'Your role'), T('url', 'Group link'), T('id', 'Group ID (number)', { num: 1 })] },
+      lists: [{ key: 'steps', name: 'How it works', fields: [T('title', 'Title'), A('text', 'Text')], blank: { title: '', text: '' } }] },
+    { id: 'games', name: 'Roblox games', obj: 'roblox', note: 'Games show live from Roblox. <b>Place IDs</b> are the number in <code>roblox.com/games/&lt;ID&gt;/…</code>. Every public game owned by a <b>group ID</b> is added automatically.', fields: [L('places', 'Place IDs (comma separated)', true), L('groups', 'Group IDs (comma separated)', true)] },
+    { id: 'more', name: 'Services & timeline', lists: [
+      { key: 'services', root: 1, name: 'Service', fields: [T('title', 'Title'), A('text', 'Text')], blank: { title: '', text: '' } },
+      { key: 'timeline', root: 1, name: 'Timeline entry', fields: [T('when', 'When'), T('title', 'Title'), A('text', 'Text')], blank: { when: 'Now', title: '', text: '' } }],
+      obj: 'contact', objName: 'Contact section', fields: [T('title', 'Heading'), A('text', 'Text')] }
+  ];
+  TABS[4].fields.forEach(f => f.num = 1);
+
+  // ---------- rendering ----------
+  const imgUrl = p => { if (!p) return ''; if (previews.has(p)) return previews.get(p); if (/youtu/.test(p)) { const m = p.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : ''; } return /^https:/.test(p) ? p : (location.protocol.startsWith('http') ? ROOT + p : ''); };
+  function fieldHTML(f, val, path) {
+    const id = path.join('.');
+    if (f.t === 'bool') return `<label class="check"><input type="checkbox" data-p="${id}" data-t="bool" ${val !== false ? 'checked' : ''}> ${esc(f.l)}</label>`;
+    if (f.t === 'area') return `<label class="${f.wide ? 'wide' : ''}">${esc(f.l)}<textarea data-p="${id}">${esc(val)}</textarea></label>`;
+    if (f.t === 'list') return `<label class="wide">${esc(f.l)}<input data-p="${id}" data-t="list${f.num ? 'num' : ''}" value="${esc((val || []).join(', '))}"></label>`;
+    if (f.t === 'img') return `<div class="img-field wide" style="grid-column:1/-1"><span class="prev" style="background-image:url('${esc(imgUrl(val))}')"></span><label>${esc(f.l)}<input data-p="${id}" value="${esc(val)}" placeholder="uploads/picture.png or https://…"></label><button class="small" data-upload="${id}">Upload…</button></div>`;
+    return `<label class="${f.wide ? 'wide' : ''}">${esc(f.l)}<input data-p="${id}" ${f.num ? 'data-t="num"' : ''} value="${esc(val)}"></label>`;
+  }
+  const grid = (fields, obj, path) => `<div class="grid">${fields.map(f => fieldHTML(f, obj?.[f.k] ?? '', [...path, f.k])).join('')}</div>`;
+  function listHTML(L, arr, path) {
+    arr = arr || [];
+    return `<h3 style="font:16px 'Archivo Black';margin:22px 0 10px">${esc(L.name)}s</h3>` + arr.map((it, i) => `
+      <div class="card"><div class="card-head"><h3>${esc(it.title || it.caption || it.label || L.name + ' ' + (i + 1))}</h3>
+        <div class="actions"><button class="small" data-move="${path.join('.')}|${i}|-1">↑</button><button class="small" data-move="${path.join('.')}|${i}|1">↓</button><button class="small danger" data-del="${path.join('.')}|${i}">Delete</button></div></div>
+        ${grid(L.fields, it, [...path, i])}</div>`).join('') +
+      `<button class="add" data-add="${path.join('.')}">+ Add ${esc(L.name.toLowerCase())}</button>`;
+  }
+  let current = 'profile';
+  function render() {
+    $('#tabs').innerHTML = TABS.map(t => `<button data-tab="${t.id}" class="${t.id === current ? 'on' : ''}">${t.name}</button>`).join('');
+    const t = TABS.find(x => x.id === current);
+    let h = '';
+    if (t.note) h += `<p class="note">${t.note}</p>`;
+    if (t.list) h += listHTML(t.list, C[t.list.key], [t.list.key]);
+    if (t.obj && t.fields) h += `<div class="card">${t.objName ? `<div class="card-head"><h3>${t.objName}</h3></div>` : ''}${grid(t.fields, C[t.obj] ||= {}, [t.obj])}</div>`;
+    if (t.sub) h += `<div class="card"><div class="card-head"><h3>${t.sub.name}</h3></div>${grid(t.sub.fields, (C[t.obj][t.sub.key] ||= {}), [t.obj, t.sub.key])}</div>`;
+    (t.lists || []).forEach(L => { const path = L.root ? [L.key] : [t.obj, L.key]; h += listHTML(L, get(path), path); });
+    $('#panes').innerHTML = h;
+  }
+
+  // ---------- data helpers ----------
+  const get = path => path.reduce((o, k) => (o == null ? o : o[k]), C);
+  const parent = path => { let o = C; for (const k of path.slice(0, -1)) { if (o[k] == null) o[k] = /^\d+$/.test(k) ? {} : {}; o = o[k]; } return o; };
+  const set = (path, v) => { parent(path)[path[path.length - 1]] = v; };
+  const save = () => { try { localStorage.setItem(DRAFT, JSON.stringify(C)); } catch {} };
+  const findList = key => { for (const t of TABS) { if (t.list?.key === key) return t.list; for (const L of t.lists || []) if (L.key === key) return L; } };
+
+  $('#panes').addEventListener('input', e => {
+    const el = e.target; if (!el.dataset.p) return;
+    const path = el.dataset.p.split('.').map(k => /^\d+$/.test(k) ? +k : k);
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.dataset.t === 'num') v = v.trim() === '' ? '' : (Number(v) || v);
+    if (el.dataset.t === 'list') v = v.split(',').map(s => s.trim()).filter(Boolean);
+    if (el.dataset.t === 'listnum') v = v.split(/[,\s]+/).map(s => s.trim()).filter(Boolean).map(Number).filter(Boolean);
+    set(path, v);
+    // gallery type follows the file
+    if (path[0] === 'gallery' && path[2] === 'src') C.gallery[path[1]].type = /\.(mp4|webm|mov)$|youtu/i.test(v) ? 'video' : 'image';
+    if (el.closest('.img-field')) el.closest('.img-field').querySelector('.prev').style.backgroundImage = `url('${imgUrl(v)}')`;
+    save();
+  });
+  $('#panes').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.add) { const path = b.dataset.add.split('.'); const L = findList(path[path.length - 1]); const arr = get(path) || []; const item = JSON.parse(JSON.stringify(L.blank)); L.top ? arr.unshift(item) : arr.push(item); set(path, arr); save(); render(); }
+    if (b.dataset.del) { const [p, i] = b.dataset.del.split('|'); if (!confirm('Delete this item?')) return; get(p.split('.')).splice(+i, 1); save(); render(); }
+    if (b.dataset.move) { const [p, i, d] = b.dataset.move.split('|'); const arr = get(p.split('.')); const j = +i + +d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; save(); render(); }
+    if (b.dataset.upload) pickFile(b.dataset.upload);
+  });
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { current = b.dataset.tab; render(); } });
+
+  function pickFile(p) {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,video/mp4,video/webm' });
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      if (f.size > 24 * 1024 * 1024) { toast('That file is over 24 MB. Cloudflare Pages allows 25 MB per file, so shrink it or use a YouTube link.'); return; }
+      const ext = (f.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+      let base = f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'file';
+      let name = `uploads/${base}${ext}`, n = 2;
+      while (newFiles.has(name)) name = `uploads/${base}-${n++}${ext}`;
+      newFiles.set(name, f); previews.set(name, URL.createObjectURL(f));
+      const path = p.split('.').map(k => /^\d+$/.test(k) ? +k : k);
+      set(path, name);
+      if (path[0] === 'gallery') C.gallery[path[1]].type = /^video/.test(f.type) ? 'video' : 'image';
+      save(); render(); toast(`Added ${name}`);
+    };
+    inp.click();
+  }
+
+  // ---------- load ----------
+  async function load() {
+    let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch {}
+    let site = null;
+    try { site = await (await fetch(ROOT + 'content.json', { cache: 'no-cache' })).json(); } catch {}
+    if (draft && site && JSON.stringify(draft) !== JSON.stringify(site) && confirm('You have unsaved draft changes from last time. Keep editing the draft?\n\nOK = keep draft · Cancel = start from the live content.json')) C = draft;
+    else C = site || draft;
+    if (!C) { $('#status').textContent = 'Could not read content.json automatically. Press "Open content.json" and pick the file from your site folder.'; C = { profile: {}, projects: [], gallery: [] }; }
+    else $('#status').textContent = location.protocol.startsWith('http') ? 'Loaded. Full-site download is ready.' : 'Loaded. You opened this as a file, so use "Download update pack" (full-site download needs the site running on Cloudflare or a local server).';
+    render();
+  }
+  $('#open').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { C = JSON.parse(await f.text()); save(); render(); toast('content.json loaded'); } catch { toast('That file is not valid JSON'); } };
+
+  // ---------- export ----------
+  const json = () => JSON.stringify(C, null, 2) + '\n';
+  const download = (blob, name) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const referenced = () => { const out = new Set(); JSON.stringify(C, (k, v) => { if (typeof v === 'string' && /^uploads\//.test(v)) out.add(v.split(/[?#]/)[0]); return v; }); return [...out]; };
+  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+
+  $('#dlUpdate').onclick = async () => {
+    const zip = new JSZip();
+    zip.file('content.json', json());
+    for (const [p, f] of newFiles) if (referenced().includes(p)) zip.file(p, f);
+    download(await zip.generateAsync({ type: 'blob' }), `portfolio-update-${stamp()}.zip`);
+    toast('Update pack downloaded: unzip it into your site folder');
+  };
+  $('#dlSite').onclick = async () => {
+    if (!location.protocol.startsWith('http')) { toast('Open the editor from your live site (yoursite/editor/) to use this, or use "Download update pack".'); return; }
+    $('#status').textContent = 'Building zip…';
+    const zip = new JSZip(), missing = [];
+    zip.file('content.json', json());
+    const paths = [...new Set([...CORE, ...referenced()])];
+    await Promise.all(paths.map(async p => {
+      if (newFiles.has(p)) { zip.file(p, newFiles.get(p)); return; }
+      try { const r = await fetch(ROOT + p, { cache: 'no-cache' }); if (!r.ok) throw 0; zip.file(p, await r.blob()); } catch { missing.push(p); }
+    }));
+    const needed = ['index.html', 'assets/style.css', 'assets/site.js'];
+    if (needed.some(p => missing.includes(p))) { $('#status').textContent = 'Could not read the site files: ' + missing.join(', ') + '. Use "Download update pack" instead.'; return; }
+    download(await zip.generateAsync({ type: 'blob' }), `portfolio-site-${stamp()}.zip`);
+    $('#status').textContent = missing.length ? 'Downloaded, but these files were missing: ' + missing.join(', ') : 'Downloaded! Drag the zip into Cloudflare Pages → Create deployment.';
+  };
+  $('#preview').onclick = () => {
+    if (newFiles.size) toast('Preview shows your text changes; new pictures show up after you upload.');
+    window.open(ROOT + 'index.html?draft', '_blank');
+  };
+  addEventListener('beforeunload', e => { if (newFiles.size) { e.preventDefault(); e.returnValue = ''; } });
+
+  load();
+})();
+</script>
+</body>
+</html>

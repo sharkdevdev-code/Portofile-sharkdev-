@@ -1,0 +1,12 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/content.json
+  Cache-Control: no-cache
+
+/data/*
+  Cache-Control: no-cache
+
+/editor/*
+  X-Robots-Tag: noindex
